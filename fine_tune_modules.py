@@ -4,7 +4,11 @@ import torch.nn as nn
 import torch.nn.functional as F
 from torchinfo import summary
 from dsconv import MultiView_DSConv
+from lods import ThreeUpLoDS
 import torch.utils.checkpoint as checkpoint
+
+
+LODS24_BLOCKS = (0, 1, 2, 3, 8, 9, 10, 11, 44, 45, 46, 47)
 
 # LoCon
 class LoConLayer(nn.Module):
@@ -89,6 +93,8 @@ class AdapterAttach(nn.Module):
                 out_dim=out_dim,
                 rank=rank
             )
+        elif adapter_type=="LoDS24":
+            self.adapter = ThreeUpLoDS(in_dim, out_dim)
         elif adapter_type=="LoRA":
             self.adapter = LoRALayer(
                 in_dim=in_dim,
@@ -126,6 +132,9 @@ class SAM2_Adapter:
         pass
 
     def attach_adapter(self, sam2_model, rank, adapter_type):
+        if adapter_type == "LoDS24":
+            return self.attach_lods24(sam2_model, rank)
+
         all_blocks = sam2_model.image_encoder.trunk.blocks
         total_len = len(all_blocks)
 
@@ -158,9 +167,44 @@ class SAM2_Adapter:
                 
         return sam2_model
 
+    def attach_lods24(self, model, rank):
+        blocks = model.image_encoder.trunk.blocks
+        if rank != 24 or len(blocks) != 48:
+            raise ValueError("LoDS24 requires rank 24 and the 48-block SAM2 Hiera Large model")
+
+        model.image_encoder.requires_grad_(False)
+        device = next(model.parameters()).device
+        for index in LODS24_BLOCKS:
+            block = blocks[index]
+            attached = AdapterAttach(block, rank, block.dim, block.dim_out, "LoDS24")
+            attached.adapter.to(device=device, dtype=next(block.parameters()).dtype)
+            blocks[index] = attached
+
+        # The point-prompt segmentation loss cannot train these parameters.
+        inactive_prefixes = (
+            "sam_prompt_encoder.mask_downscaling.",
+            "sam_prompt_encoder.point_embeddings.2.",
+            "sam_prompt_encoder.point_embeddings.3.",
+            "sam_mask_decoder.output_hypernetworks_mlps.0.",
+            "sam_mask_decoder.iou_prediction_head.",
+            "sam_mask_decoder.pred_obj_score_head.",
+            "mask_downsample.",
+            "obj_ptr_tpos_proj.",
+        )
+        for name, parameter in model.named_parameters():
+            if name == "no_mem_pos_enc" or name.startswith(inactive_prefixes):
+                parameter.requires_grad_(False)
+
+        self.checkpoint_wrapper(model.image_encoder)
+        for layer in model.memory_attention.layers:
+            self.checkpoint_wrapper(layer)
+        return model
+
     def checkpoint_wrapper(self, module):
         original_forward = module.forward
         def new_forward(*args, **kwargs):
+            if not torch.is_grad_enabled():
+                return original_forward(*args, **kwargs)
             return checkpoint.checkpoint(original_forward, *args, **kwargs, use_reentrant=False)
         module.forward = new_forward
         

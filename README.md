@@ -8,7 +8,7 @@ __SAM-OCTA2__ is an extended segmentation method based on __SAM-OCTA__ designed 
 
 Due to the need for a journal paper submission, I have refactored parts of the code, especially the fine-tuning section. In summary, this significantly saves GPU memory (VRAM). Simply put, the storage of gradient maps for the backbone network has been eliminated. Consequently, this now supports the fine-tuning of __large__ size models. Through this refactoring, not only has performance improved substantially, but usability has also been greatly enhanced. However, the more VRAM the better. I’m using an 80GB A100.
 
-First, you should place a pre-trained weight file into the __pretrained_weights__ folder. The download links for pre-trained weights are as follows:
+Download the upstream SAM 2 checkpoint from Meta and place it in the __pretrained_weights__ folder.
 
 large (default): https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_large.pt
 
@@ -18,17 +18,25 @@ small: https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_small
 
 tiny: https://dl.fbaipublicfiles.com/segment_anything_2/072824/sam2_hiera_tiny.pt
 
-__large__ is used by default. If you need to use models of other sizes, please download the corresponding weights and modify the configuration in __options.py__:
-
-    ...
-    parser.add_argument("-model_type", type=str, default="large")
-    ...
+__large__ is used by default. To use a different model size, download its checkpoint and set `--model_type` when running the training script.
 
 ## 2. About Fine-tuning
 
-Use __train_sam_octa2.py__ to start fine-tuning.
+SAM-OCTA2 uses SAM 2 Hiera Large with memory enabled for the LoDS24 configuration. The 12 LoDS insertion sites each use a 24-channel bottleneck.
 
-    python train_sam_octa2.py
+| Parameter count | LoDS24 |
+| --- | ---: |
+| Trainable parameters | 16.835M |
+| LoDS adapter parameters (included in trainable parameters) | 5.518M |
+| Total model parameters before adding adapters | 224.430M |
+
+The training data loader uses `imgaug==0.4.0`. Use Python 3.12 with NumPy 1.26 and `opencv-python<4.12` for this dependency.
+
+To fine-tune this configuration, run
+
+    python train_sam_octa2.py --model_type large --adapter LoDS24
+
+For `large`, `LoDS24` is the default when neither `--adapter` nor `--rank` is set. Use `--adapter LoDS` to select the original LoDS configuration.
 
 Here, I used a few samples from the __OCTA-500__, __ROSE__, and __Soul__ datasets as examples. If you require the full datasets, please contact their respective authors.
 
@@ -72,7 +80,7 @@ First, you need to manually specify the path for the volumetric data. In my impl
 
 After manually annotating some samples, you can train using the DiNTS model, with weights saved at __pretrained_weights/dints_region.pth__. Then, return to the __gradio__ annotation interface to predict and edit the remaining samples.
 
-I have placed the sparse annotation samples in Baidu Netdisk. More weight data will likely be placed in this folder in the future:
+Sparse annotation samples are available on Baidu Netdisk.
 
 Link: https://pan.baidu.com/s/1hZAWdUC5vm3SngudR5n6gw?pwd=jdxb  Extraction code: jdxb
 

@@ -15,7 +15,6 @@ from fine_tune_modules import SAM2_Adapter
 from collections import defaultdict
 
 from loss_functions import clDiceLoss, DiceLoss
-from octa_datasets import OCTA_Dataset_SAM2_Sequence, OCTA_Dataset_SAM2_Single
 from display import DisplaySequence
 from metrics import MetricsStatistics
 
@@ -23,6 +22,8 @@ args = parse_args()
 
 class VideoFineTune:
     def __init__(self):
+        from octa_datasets import OCTA_Dataset_SAM2_Sequence, OCTA_Dataset_SAM2_Single
+
         # training informations:
         self.device = torch.device("cuda:0")
         time_str = "-".join(["{:0>2}".format(x) for x in time.localtime(time.time())][:-3])
@@ -87,7 +88,8 @@ class VideoFineTune:
     def load_adapter(self):
         for param in self.sam2.image_encoder.parameters(): param.requires_grad = False
         adapter = SAM2_Adapter()
-        adapter.check_image_encoder_structure(self.sam2)
+        if args.adapter != "LoDS24":
+            adapter.check_image_encoder_structure(self.sam2)
         self.lora_sam2 = adapter.attach_adapter(self.sam2, args.rank, args.adapter).cuda()
         self.lora_sam2.image_encoder.trunk.use_checkpoint = True
     
