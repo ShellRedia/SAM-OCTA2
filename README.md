@@ -97,16 +97,6 @@ _FAZ_
 
 <img src="./figures/FAZ_6M_seq.gif" alt="6M FAZ sequence" width="560">
 
-__En-face Projection__
-
-_RV_
-![Sample](./figures/RV_3M_proj.gif) 
-![Sample](./figures/RV_6M_proj.gif)
-
-_FAZ_
-
-<img src="./figures/FAZ_6M_proj.gif" alt="6M FAZ en-face projection" width="560">
-
 ## 5. Others
 
 If you find this useful, please cite the related paper (Conference Version): https://ieeexplore.ieee.org/abstract/document/10888853

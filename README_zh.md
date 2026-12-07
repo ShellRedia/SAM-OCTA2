@@ -97,18 +97,6 @@ _FAZ_
 
 <img src="./figures/FAZ_6M_seq.gif" alt="6M FAZ 层序分割" width="560">
 
-__en-face 投影__
-
-_RV_
-![Sample](./figures/RV_3M_proj.gif) 
-![Sample](./figures/RV_6M_proj.gif)
-
-_FAZ_
-
-<img src="./figures/FAZ_6M_proj.gif" alt="6M FAZ 投影分割" width="560">
-
-
-
 ## 5.其他
 
 如果觉得有用请引用相关论文（会议版）: https://ieeexplore.ieee.org/abstract/document/10888853
